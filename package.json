@@ -1,0 +1,44 @@
+{
+  "name": "@livendb/liven-client",
+  "version": "0.0.9",
+  "description": "LivenDB TypeScript client — native wire protocol",
+  "author": "LivenDB",
+  "homepage": "https://github.com/livendb/liven-client",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/livendb/liven-client.git"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "demo": "npx tsx examples/demo.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.6"
+  },
+  "keywords": [
+    "liven",
+    "liven-db",
+    "database",
+    "storage",
+    "typescript",
+    "realtime",
+    "streaming"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
+}
