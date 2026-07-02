@@ -1,7 +1,7 @@
 {
   "name": "@livendb/liven-client",
   "version": "0.0.9",
-  "description": "LivenDB TypeScript client — native wire protocol",
+  "description": "LivenDB TypeScript client",
   "author": "LivenDB",
   "homepage": "https://github.com/livendb/liven-client",
   "repository": {
