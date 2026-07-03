@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@livendb/liven-client?logo=npm)](https://www.npmjs.com/package/@livendb/liven-client)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-TypeScript client SDK for [LivenDB](https://livendb.com) — communicates over the native TCP wire protocol using msgpack frames.
+TypeScript client SDK for [LivenDB](https://livendb.com) 
 
 ```ts
 import { LivenClient, Pipeline, Filter } from "@livendb/liven-client";

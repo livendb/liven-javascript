@@ -1,7 +1,7 @@
 {
   "name": "@livendb/liven-client",
-  "version": "0.0.9",
-  "description": "LivenDB TypeScript client",
+  "version": "0.0.10",
+    "description": "LivenDB TypeScript client",
   "author": "LivenDB",
   "homepage": "https://github.com/livendb/liven-client",
   "repository": {
