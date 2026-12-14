@@ -1,10 +1,10 @@
 import { Socket } from "net";
 import { encodeFrame, readFrame } from "./protocol";
-import { LivenRecord, LivenFrame } from "./types";
+import { LivenRecord, LivenFrame, MemoryInput } from "./types";
 import { Pipeline, Filter } from "./query";
 import * as Q from "./query";
 
-export type { LivenRecord, LivenFrame } from "./types";
+export type { LivenRecord, LivenFrame, MemoryInput } from "./types";
 export { Pipeline, Filter, Q };
 
 /**
@@ -158,6 +158,31 @@ export class LivenClient {
     return this.query(Q.upsertBatch(stream, batch));
   }
 
+  // ─── Agent memory ─────────────────────────────────────────────────
+
+  async remember(
+    stream: string,
+    memory: MemoryInput,
+  ): Promise<LivenRecord[]> {
+    return this.query(Q.remember(stream, memory));
+  }
+
+  async recall(
+    stream: string,
+    embedding: number[],
+    k: number,
+  ): Promise<LivenRecord[]> {
+    return this.query(Q.recall(stream, embedding, k));
+  }
+
+  async forget(stream: string, id: string): Promise<LivenRecord[]> {
+    return this.query(Q.forget(stream, id));
+  }
+
+  async history(stream: string): Promise<LivenRecord[]> {
+    return this.query(Pipeline.from(stream).history().build());
+  }
+
   // ─── Metadata ─────────────────────────────────────────────────────
 
   async streams(): Promise<LivenRecord[]> {
@@ -245,6 +270,17 @@ export class LivenClient {
     );
   }
 
+  async vectorSearch(
+    stream: string,
+    field: string,
+    queryVector: number[],
+    topK: number,
+  ): Promise<LivenRecord[]> {
+    return this.query(
+      Pipeline.from(stream).vectorSearch(field, queryVector, topK).build(),
+    );
+  }
+
   async enrich(
     stream: string,
     sourceStream: string,
@@ -282,6 +318,24 @@ export class LivenClient {
     withinMs: number,
   ): Promise<LivenRecord[]> {
     return this.query(Pipeline.from(stream).sequence(steps, withinMs).build());
+  }
+
+  // ─── Administration ───────────────────────────────────────────────
+
+  async explain(dsl: string): Promise<LivenRecord[]> {
+    return this.query(Q.explain(dsl));
+  }
+
+  async backup(name: string): Promise<LivenRecord[]> {
+    return this.query(Q.backup(name));
+  }
+
+  async shredTenant(tenant: string): Promise<LivenRecord[]> {
+    return this.query(Q.shredTenant(tenant));
+  }
+
+  async rotateTenantKey(tenant: string): Promise<LivenRecord[]> {
+    return this.query(Q.rotateTenantKey(tenant));
   }
 
   // ─── Pipeline builder execution ───────────────────────────────────

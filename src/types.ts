@@ -22,6 +22,15 @@ export interface LivenRecord {
   value: DataValue;
 }
 
+export interface MemoryInput {
+  id?: string;
+  text: string;
+  embedding: number[];
+  metadata?: unknown;
+  /** Lifetime in milliseconds. */
+  ttl?: number;
+}
+
 // ─── Wire protocol frames ───────────────────────────────────────────
 
 export type LivenFrame =
@@ -48,8 +57,13 @@ export interface Query {
     | "UpsertBatch"
     | "Update"
     | "DeleteKey"
+    | "Remember"
+    | "Forget"
     | "Empty"
     | "Drop"
+    | "Backup"
+    | "ShredTenant"
+    | "RotateTenantKey"
     | "ListStreams"
     | "Status"
     | "Listen"

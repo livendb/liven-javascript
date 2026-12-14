@@ -1,4 +1,4 @@
-import { FilterExpr, AggregateStrategy } from "./types";
+import { FilterExpr, AggregateStrategy, MemoryInput } from "./types";
 export declare function insert(stream: string, key: string, value: unknown): string;
 export declare function upsert(stream: string, key: string, value: unknown): string;
 export declare function update(stream: string, key: string, value: unknown): string;
@@ -7,6 +7,13 @@ export declare function clear(stream: string): string;
 export declare function drop(stream: string): string;
 export declare function insertBatch(stream: string, batch: [string, unknown][]): string;
 export declare function upsertBatch(stream: string, batch: [string, unknown][]): string;
+export declare function remember(stream: string, memory: MemoryInput): string;
+export declare function forget(stream: string, id: string): string;
+export declare function recall(stream: string, embedding: number[], k: number): string;
+export declare function explain(query: string): string;
+export declare function backup(name: string): string;
+export declare function shredTenant(tenant: string): string;
+export declare function rotateTenantKey(tenant: string): string;
 export declare function listStreams(): string;
 export declare function status(): string;
 export declare class Pipeline {
@@ -29,6 +36,9 @@ export declare class Pipeline {
     distinct(field: string): Pipeline;
     enrich(sourceStream: string, joinKey: string): Pipeline;
     vectorFilter(field: string, queryVector: number[], threshold: number): Pipeline;
+    vectorSearch(field: string, queryVector: number[], topK: number): Pipeline;
+    recall(query: number[], k: number): Pipeline;
+    history(): Pipeline;
     build(): string;
     buildListen(): string;
     buildUpdate(updateValue: unknown): string;

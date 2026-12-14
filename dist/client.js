@@ -151,6 +151,19 @@ class LivenClient {
     async upsertMany(stream, batch) {
         return this.query(Q.upsertBatch(stream, batch));
     }
+    // ─── Agent memory ─────────────────────────────────────────────────
+    async remember(stream, memory) {
+        return this.query(Q.remember(stream, memory));
+    }
+    async recall(stream, embedding, k) {
+        return this.query(Q.recall(stream, embedding, k));
+    }
+    async forget(stream, id) {
+        return this.query(Q.forget(stream, id));
+    }
+    async history(stream) {
+        return this.query(query_1.Pipeline.from(stream).history().build());
+    }
     // ─── Metadata ─────────────────────────────────────────────────────
     async streams() {
         return this.query(Q.listStreams());
@@ -192,6 +205,9 @@ class LivenClient {
     async vectorFilter(stream, field, queryVector, threshold) {
         return this.query(query_1.Pipeline.from(stream).vectorFilter(field, queryVector, threshold).build());
     }
+    async vectorSearch(stream, field, queryVector, topK) {
+        return this.query(query_1.Pipeline.from(stream).vectorSearch(field, queryVector, topK).build());
+    }
     async enrich(stream, sourceStream, joinKey) {
         return this.query(query_1.Pipeline.from(stream).enrich(sourceStream, joinKey).build());
     }
@@ -203,6 +219,19 @@ class LivenClient {
     }
     async sequence(stream, steps, withinMs) {
         return this.query(query_1.Pipeline.from(stream).sequence(steps, withinMs).build());
+    }
+    // ─── Administration ───────────────────────────────────────────────
+    async explain(dsl) {
+        return this.query(Q.explain(dsl));
+    }
+    async backup(name) {
+        return this.query(Q.backup(name));
+    }
+    async shredTenant(tenant) {
+        return this.query(Q.shredTenant(tenant));
+    }
+    async rotateTenantKey(tenant) {
+        return this.query(Q.rotateTenantKey(tenant));
     }
     // ─── Pipeline builder execution ───────────────────────────────────
     async run(pipeline) {

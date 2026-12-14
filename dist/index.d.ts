@@ -16,5 +16,5 @@
 export { LivenClient } from "./client";
 export { Pipeline, Filter } from "./query";
 export * as Q from "./query";
-export type { LivenRecord, LivenFrame, DataValue } from "./types";
+export type { LivenRecord, LivenFrame, DataValue, MemoryInput } from "./types";
 export type { PipelineStage, Query, FilterExpr, AggregateStrategy, Op, } from "./types";

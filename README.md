@@ -175,7 +175,53 @@ await client.runDelete(
 );
 ```
 
-### 8. Live Subscriptions
+### 8. Agent Memory
+
+Memory commands work on the default namespace; the stream is usually `memories`.
+Pass embeddings from your own model as `number[]`.
+
+```ts
+// Remember (id is optional)
+await client.remember("memories", {
+  id: "m1",
+  text: "prefers email",
+  embedding: [0.12, -0.4, 0.33],
+  metadata: { user: "u_123" },
+  ttl: 86_400_000, // optional, milliseconds
+});
+
+// Recall by meaning (best first, each hit carries _score)
+const hits = await client.recall("memories", [0.12, -0.4, 0.33], 5);
+
+// Recall, then filter and limit with the Pipeline builder
+const forUser = await client.run(
+  Pipeline.from("memories")
+    .recall([0.12, -0.4, 0.33], 20)
+    .filter(Filter.field("metadata.user").eq("u_123"))
+    .limit(5)
+);
+
+// Versions of a memory, including the forget tombstone
+const versions = await client.history("memories");
+
+// Forget a memory
+await client.forget("memories", "m1");
+```
+
+### 9. Vector Search
+
+```ts
+// Keep records above a cosine threshold
+await client.vectorFilter("documents", "embedding", [12, -5, 9], 0.8);
+
+// Top-k most similar records, ordered best first with _score
+await client.vectorSearch("documents", "embedding", [12, -5, 9], 10);
+```
+
+Vector stages take int8 values (`-128..127`). For `f32` embeddings, use agent
+memory `recall()` instead.
+
+### 10. Live Subscriptions
 
 ```ts
 // Subscribe to matching records in real-time
@@ -184,7 +230,21 @@ await client.runListen(
 );
 ```
 
-### 9. Metadata
+### 11. Administration
+
+```ts
+// Hot backup into the configured backup root (admin)
+await client.backup("nightly");
+
+// Explain a query without running it
+const plan = await client.explain(`from("events") | limit(10)`);
+
+// Tenant key rotation and irreversible erasure (admin)
+await client.rotateTenantKey("acme");
+await client.shredTenant("acme");
+```
+
+### 12. Metadata
 
 ```ts
 // List all streams
@@ -225,10 +285,19 @@ const status = await client.status();
 | `group(stream, field, aggregations)` | Group-by aggregation |
 | `distinct(stream, field)` | Distinct values |
 | `vectorFilter(stream, field, vector, threshold)` | Vector similarity search |
+| `vectorSearch(stream, field, vector, k)` | Top-k vector search |
+| `remember(stream, memory)` | Store a memory (text, embedding, metadata, id, ttl) |
+| `recall(stream, embedding, k)` | Recall memories closest in meaning |
+| `forget(stream, id)` | Forget a memory |
+| `history(stream)` | Every version of a stream's records |
 | `enrich(stream, source, joinKey)` | Left join |
 | `correlate(stream, source, joinKey, withinMs)` | Time-bounded join |
 | `chain(stream, target, joinKey)` | Multi-hop join |
 | `sequence(stream, steps, withinMs)` | Event pattern matching |
+| `explain(dsl)` | Explain a query plan |
+| `backup(name)` | Hot backup into the backup root (admin) |
+| `rotateTenantKey(tenant)` | New data key for new writes (admin) |
+| `shredTenant(tenant)` | Irreversible tenant erasure (admin) |
 | `run(pipeline)` | Execute a Pipeline builder |
 | `runListen(pipeline)` | Subscribe to pipeline results |
 | `runUpdate(pipeline, value)` | Update matching records |
@@ -255,11 +324,14 @@ Pipeline.from("stream")
   .distinct("field")
   .enrich("source", "key")
   .vectorFilter("embedding", [1, 2, 3], 0.8)
+  .vectorSearch("embedding", [1, 2, 3], 10)
+  .recall([0.12, -0.4], 5)
+  .history()
   .sequence([filter1, filter2], 300000)
   .build()             // → DSL string
   .buildListen()       // → DSL string + .listen()
-  .buildUpdate(value)  // → DSL string + update(value)
-  .buildDelete()       // → DSL string + delete()
+  .buildUpdate(value)  // → DSL string + .update(value)
+  .buildDelete()       // → DSL string + .delete()
 ```
 
 ### `Filter`

@@ -40,7 +40,7 @@ describe("query constructors", () => {
 
   it("drop generates correct DSL", () => {
     const dsl = Q.drop("events");
-    expect(dsl).toBe(`from("events").drop()`);
+    expect(dsl).toBe(`drop("events")`);
   });
 
   it("insertBatch generates correct DSL", () => {
@@ -49,15 +49,15 @@ describe("query constructors", () => {
       ["e2", { type: "view" }],
     ]);
     expect(dsl).toContain(`from("events")`);
-    expect(dsl).toContain(`insert_batch([`);
-    expect(dsl).toContain(`("e1"`);
-    expect(dsl).toContain(`("e2"`);
+    expect(dsl).toContain(`insert([`);
+    expect(dsl).toContain(`["e1"`);
+    expect(dsl).toContain(`["e2"`);
     expect(dsl).toContain(`"type"`);
   });
 
   it("upsertBatch generates correct DSL", () => {
     const dsl = Q.upsertBatch("events", [["e1", { val: 1 }]]);
-    expect(dsl).toContain(`upsert_batch(`);
+    expect(dsl).toContain(`upsert([`);
     expect(dsl).toContain(`"e1"`);
   });
 
@@ -82,6 +82,40 @@ describe("query constructors", () => {
     expect(dsl).toContain(`"Alice"`);
     expect(dsl).toContain(`"a"`);
     expect(dsl).toContain(`"b"`);
+  });
+
+  it("remember generates correct DSL", () => {
+    const dsl = Q.remember("memories", {
+      id: "m1",
+      text: "prefers email",
+      embedding: [0.12, -0.4],
+      metadata: { user: "u_123" },
+      ttl: 60000,
+    });
+    expect(dsl).toBe(
+      `from("memories").remember({"id":"m1","text":"prefers email","embedding":[0.12,-0.4],"metadata":{"user":"u_123"},"ttl":60000})`,
+    );
+  });
+
+  it("forget generates correct DSL", () => {
+    expect(Q.forget("memories", "m1")).toBe(
+      `from("memories").forget("m1")`,
+    );
+  });
+
+  it("recall generates correct DSL", () => {
+    expect(Q.recall("memories", [0.12, -0.4, 0.33], 5)).toBe(
+      `from("memories") | recall([0.12, -0.4, 0.33], 5)`,
+    );
+  });
+
+  it("explain and admin commands generate correct DSL", () => {
+    expect(Q.explain(`from("events")`)).toBe(
+      `explain('from("events")')`,
+    );
+    expect(Q.backup("nightly")).toBe(`backup("nightly")`);
+    expect(Q.shredTenant("acme")).toBe(`shred_tenant("acme")`);
+    expect(Q.rotateTenantKey("acme")).toBe(`rotate_tenant_key("acme")`);
   });
 });
 
@@ -133,12 +167,12 @@ describe("Pipeline", () => {
 
   it("sort adds a Sort stage ascending", () => {
     const p = Pipeline.from("events").sort("timestamp", false);
-    expect(p.build()).toContain("sort(timestamp asc)");
+    expect(p.build()).toContain("sort(timestamp, asc)");
   });
 
   it("sort adds a Sort stage descending", () => {
     const p = Pipeline.from("events").sort("amount", true);
-    expect(p.build()).toContain("sort(amount desc)");
+    expect(p.build()).toContain("sort(amount, desc)");
   });
 
   it("page adds a Page stage", () => {
@@ -148,7 +182,7 @@ describe("Pipeline", () => {
 
   it("pageCursor adds a PageCursor stage", () => {
     const p = Pipeline.from("events").pageCursor("abc123", 20);
-    expect(p.build()).toContain(`page_cursor("abc123", 20)`);
+    expect(p.build()).toContain(`page(cursor("abc123"), 20)`);
   });
 
   it("count adds a Count stage", () => {
@@ -158,17 +192,19 @@ describe("Pipeline", () => {
 
   it("group adds a Group stage", () => {
     const p = Pipeline.from("events").group("type", ["count", "sum(amount)"]);
-    expect(p.build()).toContain("group(type, count, sum(amount))");
+    expect(p.build()).toContain("group(type, count(), sum(amount))");
   });
 
   it("correlate adds a Correlate stage", () => {
     const p = Pipeline.from("events").correlate("sessions", "user_id", 5000);
-    expect(p.build()).toContain(`correlate("sessions", user_id, 5000)`);
+    expect(p.build()).toContain(
+      `correlate("sessions", "user_id", within: 5000)`,
+    );
   });
 
   it("chain adds a Chain stage", () => {
     const p = Pipeline.from("orders").chain("users", "user_id");
-    expect(p.build()).toContain(`chain("users", user_id)`);
+    expect(p.build()).toContain(`chain("users", "user_id")`);
   });
 
   it("distinct adds a Distinct stage", () => {
@@ -178,7 +214,7 @@ describe("Pipeline", () => {
 
   it("enrich adds an Enrich stage", () => {
     const p = Pipeline.from("orders").enrich("users", "user_id");
-    expect(p.build()).toContain(`enrich("users", user_id)`);
+    expect(p.build()).toContain(`enrich("users", "user_id")`);
   });
 
   it("vectorFilter adds a VectorFilter stage", () => {
@@ -187,9 +223,24 @@ describe("Pipeline", () => {
       [1, 0, -1],
       0.75,
     );
-    expect(p.build()).toContain(`vector_filter("embedding"`);
-    expect(p.build()).toContain(`[1, 0, -1]`);
-    expect(p.build()).toContain(`0.75`);
+    expect(p.build()).toContain(`vector_filter(embedding, [1, 0, -1], 0.75)`);
+  });
+
+  it("vectorSearch adds a VectorSearch stage", () => {
+    const p = Pipeline.from("vectors").vectorSearch("embedding", [1, 0, -1], 3);
+    expect(p.build()).toContain(
+      `vector_search(embedding, [1, 0, -1], 3)`,
+    );
+  });
+
+  it("recall adds a Recall stage", () => {
+    const p = Pipeline.from("memories").recall([0.12, -0.4], 5);
+    expect(p.build()).toContain(`recall([0.12, -0.4], 5)`);
+  });
+
+  it("history adds a History stage", () => {
+    const p = Pipeline.from("memories").history();
+    expect(p.build()).toBe(`from("memories") | history()`);
   });
 
   it("sequence adds a Sequence stage", () => {
@@ -197,10 +248,9 @@ describe("Pipeline", () => {
       [Filter.field("type").eq("login"), Filter.field("type").eq("purchase")],
       60000,
     );
-    expect(p.build()).toContain("sequence([");
-    expect(p.build()).toContain('type == "login"');
-    expect(p.build()).toContain('type == "purchase"');
-    expect(p.build()).toContain("60000");
+    expect(p.build()).toContain(
+      `sequence(type == "login", then: type == "purchase", within: 60000)`,
+    );
   });
 
   it("buildListen appends .listen()", () => {
@@ -210,18 +260,18 @@ describe("Pipeline", () => {
     expect(dsl).toContain(".listen()");
   });
 
-  it("buildUpdate appends update()", () => {
+  it("buildUpdate appends .update()", () => {
     const p = Pipeline.from("events").filter(
       Filter.field("status").eq("pending"),
     );
     const dsl = p.buildUpdate({ status: "done" });
-    expect(dsl).toMatch(/update\(.*status.*done/i);
+    expect(dsl).toMatch(/\.update\(.*status.*done/i);
   });
 
-  it("buildDelete appends delete()", () => {
+  it("buildDelete appends .delete()", () => {
     const p = Pipeline.from("events").filter(Filter.field("type").eq("temp"));
     const dsl = p.buildDelete();
-    expect(dsl).toContain("delete()");
+    expect(dsl).toContain(".delete()");
   });
 
   it("chains multiple stages", () => {
@@ -234,7 +284,7 @@ describe("Pipeline", () => {
     expect(dsl).toContain(`from("orders")`);
     expect(dsl).toContain(`filter(amount >= 100)`);
     expect(dsl).toContain(`filter(status == "completed")`);
-    expect(dsl).toContain(`sort(amount desc)`);
+    expect(dsl).toContain(`sort(amount, desc)`);
     expect(dsl).toContain(`limit(10)`);
   });
 
@@ -260,7 +310,7 @@ describe("Pipeline", () => {
       .group("type", ["count"])
       .count()
       .build();
-    expect(dsl).toContain("group(type, count)");
+    expect(dsl).toContain("group(type, count())");
     expect(dsl).toContain("count()");
   });
 });
@@ -412,7 +462,7 @@ describe("real-world scenarios", () => {
     expect(dsl).toContain(`from("transactions")`);
     expect(dsl).toContain(`filter(amount >= 10000)`);
     expect(dsl).toContain(`filter(user_tenure_days <= 7)`);
-    expect(dsl).toContain(`enrich("users", user_id)`);
+    expect(dsl).toContain(`enrich("users", "user_id")`);
     expect(dsl).toContain(`limit(100)`);
   });
 
@@ -431,7 +481,7 @@ describe("real-world scenarios", () => {
       .limit(10)
       .build();
     expect(dsl).toContain(`window(60000, count)`);
-    expect(dsl).toContain(`sort(count desc)`);
+    expect(dsl).toContain(`sort(count, desc)`);
     expect(dsl).toContain(`limit(10)`);
   });
 
@@ -441,9 +491,7 @@ describe("real-world scenarios", () => {
       .filter(Filter.field("category").eq("science"))
       .limit(20)
       .build();
-    expect(dsl).toContain(`vector_filter("embedding"`);
-    expect(dsl).toContain(`[1, 2, 3, 4, 5]`);
-    expect(dsl).toContain(`0.8`);
+    expect(dsl).toContain(`vector_filter(embedding, [1, 2, 3, 4, 5], 0.8)`);
     expect(dsl).toContain(`filter(category == "science")`);
     expect(dsl).toContain(`limit(20)`);
   });
@@ -455,10 +503,10 @@ describe("real-world scenarios", () => {
         300000,
       )
       .build();
-    expect(dsl).toContain("sequence([");
+    expect(dsl).toContain("sequence(");
     expect(dsl).toContain('type == "login"');
-    expect(dsl).toContain('type == "purchase"');
-    expect(dsl).toContain("300000");
+    expect(dsl).toContain('then: type == "purchase"');
+    expect(dsl).toContain("within: 300000");
   });
 
   it("pagination with cursor", () => {
@@ -468,7 +516,7 @@ describe("real-world scenarios", () => {
       .pageCursor("next_token_abc", 25)
       .build();
     expect(dsl).toContain(`filter(status == "published")`);
-    expect(dsl).toContain(`page_cursor("next_token_abc", 25)`);
+    expect(dsl).toContain(`page(cursor("next_token_abc"), 25)`);
   });
 });
 

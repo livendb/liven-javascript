@@ -243,6 +243,69 @@ describe("LivenClient", () => {
     client.close();
   });
 
+  // ─── Agent memory ─────────────────────────────────────────────────
+
+  it("remember() works", async () => {
+    const client = await LivenClient.connect("localhost");
+    const queryPromise = client.remember("memories", {
+      id: "m1",
+      text: "prefers email",
+      embedding: [0.12, -0.4],
+    });
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await queryPromise;
+    client.close();
+  });
+
+  it("recall() works", async () => {
+    const client = await LivenClient.connect("localhost");
+    const queryPromise = client.recall("memories", [0.12, -0.4], 5);
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await queryPromise;
+    client.close();
+  });
+
+  it("forget() works", async () => {
+    const client = await LivenClient.connect("localhost");
+    const queryPromise = client.forget("memories", "m1");
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await queryPromise;
+    client.close();
+  });
+
+  it("history() works", async () => {
+    const client = await LivenClient.connect("localhost");
+    const queryPromise = client.history("memories");
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await queryPromise;
+    client.close();
+  });
+
+  it("vectorSearch() works", async () => {
+    const client = await LivenClient.connect("localhost");
+    const queryPromise = client.vectorSearch("vectors", "emb", [1, 2, 3], 5);
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await queryPromise;
+    client.close();
+  });
+
+  it("explain() and admin commands work", async () => {
+    const client = await LivenClient.connect("localhost");
+    const q1 = client.explain(`from("events")`);
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await q1;
+    const q2 = client.backup("nightly");
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await q2;
+    const q3 = client.shredTenant("acme");
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await q3;
+    const q4 = client.rotateTenantKey("acme");
+    setImmediate(() => simulateServerResponse({ type: "Ok" }));
+    await q4;
+    client.close();
+  });
+
   // ─── Metadata ─────────────────────────────────────────────────────
 
   it("streams() returns stream list", async () => {

@@ -12,41 +12,75 @@ exports.clear = clear;
 exports.drop = drop;
 exports.insertBatch = insertBatch;
 exports.upsertBatch = upsertBatch;
+exports.remember = remember;
+exports.forget = forget;
+exports.recall = recall;
+exports.explain = explain;
+exports.backup = backup;
+exports.shredTenant = shredTenant;
+exports.rotateTenantKey = rotateTenantKey;
 exports.listStreams = listStreams;
 exports.status = status;
+function quote(value) {
+    return JSON.stringify(value);
+}
+function vectorToDsl(vector) {
+    return `[${vector.join(", ")}]`;
+}
 // ─── Query constructors ─────────────────────────────────────────────
 function insert(stream, key, value) {
     const val = JSON.stringify(value);
-    return `from("${stream}").insert("${key}", ${val})`;
+    return `from(${quote(stream)}).insert(${quote(key)}, ${val})`;
 }
 function upsert(stream, key, value) {
     const val = JSON.stringify(value);
-    return `from("${stream}").upsert("${key}", ${val})`;
+    return `from(${quote(stream)}).upsert(${quote(key)}, ${val})`;
 }
 function update(stream, key, value) {
     const val = JSON.stringify(value);
-    return `from("${stream}").update("${key}", ${val})`;
+    return `from(${quote(stream)}).update(${quote(key)}, ${val})`;
 }
 function del(stream, key) {
-    return `from("${stream}").delete("${key}")`;
+    return `from(${quote(stream)}).delete(${quote(key)})`;
 }
 function clear(stream) {
-    return `from("${stream}").empty()`;
+    return `from(${quote(stream)}).empty()`;
 }
 function drop(stream) {
-    return `from("${stream}").drop()`;
+    return `drop(${quote(stream)})`;
 }
 function insertBatch(stream, batch) {
     const items = batch
-        .map(([k, v]) => `("${k}", ${JSON.stringify(v)})`)
+        .map(([k, v]) => `[${quote(k)}, ${JSON.stringify(v)}]`)
         .join(", ");
-    return `from("${stream}").insert_batch([${items}])`;
+    return `from(${quote(stream)}).insert([${items}])`;
 }
 function upsertBatch(stream, batch) {
     const items = batch
-        .map(([k, v]) => `("${k}", ${JSON.stringify(v)})`)
+        .map(([k, v]) => `[${quote(k)}, ${JSON.stringify(v)}]`)
         .join(", ");
-    return `from("${stream}").upsert_batch([${items}])`;
+    return `from(${quote(stream)}).upsert([${items}])`;
+}
+function remember(stream, memory) {
+    return `from(${quote(stream)}).remember(${JSON.stringify(memory)})`;
+}
+function forget(stream, id) {
+    return `from(${quote(stream)}).forget(${quote(id)})`;
+}
+function recall(stream, embedding, k) {
+    return `from(${quote(stream)}) | recall(${vectorToDsl(embedding)}, ${k})`;
+}
+function explain(query) {
+    return `explain('${query}')`;
+}
+function backup(name) {
+    return `backup(${quote(name)})`;
+}
+function shredTenant(tenant) {
+    return `shred_tenant(${quote(tenant)})`;
+}
+function rotateTenantKey(tenant) {
+    return `rotate_tenant_key(${quote(tenant)})`;
 }
 function listStreams() {
     return "streams()";
@@ -154,6 +188,23 @@ class Pipeline {
         });
         return this;
     }
+    vectorSearch(field, queryVector, topK) {
+        this.stages.push({
+            kind: "VectorSearch",
+            field,
+            query_vector: queryVector,
+            top_k: topK,
+        });
+        return this;
+    }
+    recall(query, k) {
+        this.stages.push({ kind: "Recall", query, k });
+        return this;
+    }
+    history() {
+        this.stages.push({ kind: "History" });
+        return this;
+    }
     // ─── Build variants ───────────────────────────────────────────────
     build() {
         if (this.stages.length === 0)
@@ -166,10 +217,10 @@ class Pipeline {
     }
     buildUpdate(updateValue) {
         const val = JSON.stringify(updateValue);
-        return `${this.build()} | update(${val})`;
+        return `${this.build()} .update(${val})`;
     }
     buildDelete() {
-        return `${this.build()} | delete()`;
+        return `${this.build()} .delete()`;
     }
 }
 exports.Pipeline = Pipeline;
@@ -309,11 +360,19 @@ function stageToDsl(stage) {
         case "Filter":
             return `filter(${filterExprToDsl(stage.expr)})`;
         case "VectorFilter": {
-            const vec = stage.query_vector.join(", ");
-            return `vector_filter("${stage.field}", [${vec}], ${stage.threshold})`;
+            const vec = vectorToDsl(stage.query_vector);
+            return `vector_filter(${stage.field}, ${vec}, ${stage.threshold})`;
         }
+        case "VectorSearch": {
+            const vec = vectorToDsl(stage.query_vector);
+            return `vector_search(${stage.field}, ${vec}, ${stage.top_k})`;
+        }
+        case "Recall":
+            return `recall(${vectorToDsl(stage.query)}, ${stage.k})`;
+        case "History":
+            return "history()";
         case "Get":
-            return `get("${stage.key}")`;
+            return `get(${quote(stage.key)})`;
         case "Map":
             return `map(${stage.projections.join(", ")})`;
         case "Window":
@@ -323,26 +382,31 @@ function stageToDsl(stage) {
         case "Count":
             return "count()";
         case "Sort":
-            return `sort(${stage.field} ${stage.descending ? "desc" : "asc"})`;
+            return `sort(${stage.field}, ${stage.descending ? "desc" : "asc"})`;
         case "Page":
             return `page(${stage.page_number}, ${stage.page_size})`;
         case "PageCursor":
-            return `page_cursor("${stage.cursor}", ${stage.page_size})`;
-        case "Group":
-            return `group(${stage.field}, ${stage.aggregations.join(", ")})`;
+            return `page(cursor(${quote(stage.cursor)}), ${stage.page_size})`;
+        case "Group": {
+            const aggregations = stage.aggregations.map((agg) => agg.includes("(") ? agg : `${agg}()`);
+            return `group(${stage.field}, ${aggregations.join(", ")})`;
+        }
         case "Correlate":
-            return `correlate("${stage.source_stream}", ${stage.join_key}, ${stage.within_ms})`;
+            return `correlate(${quote(stage.source_stream)}, ${quote(stage.join_key)}, within: ${stage.within_ms})`;
         case "Chain":
-            return `chain("${stage.target_stream}", ${stage.join_key})`;
+            return `chain(${quote(stage.target_stream)}, ${quote(stage.join_key)})`;
         case "Distinct":
             return `distinct(${stage.field})`;
         case "Enrich":
-            return `enrich("${stage.source_stream}", ${stage.join_key})`;
+            return `enrich(${quote(stage.source_stream)}, ${quote(stage.join_key)})`;
         case "Sequence": {
-            const steps = stage.steps
-                .map(filterExprToDsl)
+            const steps = stage.steps;
+            const body = steps
+                .map((step, index) => index === 0
+                ? filterExprToDsl(step)
+                : `then: ${filterExprToDsl(step)}`)
                 .join(", ");
-            return `sequence([${steps}], ${stage.within_ms})`;
+            return `sequence(${body}, within: ${stage.within_ms})`;
         }
         default:
             return `${stage.kind}()`;

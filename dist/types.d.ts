@@ -37,6 +37,14 @@ export interface LivenRecord {
     key: string;
     value: DataValue;
 }
+export interface MemoryInput {
+    id?: string;
+    text: string;
+    embedding: number[];
+    metadata?: unknown;
+    /** Lifetime in milliseconds. */
+    ttl?: number;
+}
 export type LivenFrame = {
     type: "Query";
     query: string;
@@ -61,7 +69,7 @@ export type PipelineStage = {
     [key: string]: unknown;
 };
 export interface Query {
-    kind: "Pipeline" | "Insert" | "InsertBatch" | "Upsert" | "UpsertBatch" | "Update" | "DeleteKey" | "Empty" | "Drop" | "ListStreams" | "Status" | "Listen" | "Explain" | "PipelineUpdate" | "PipelineDelete";
+    kind: "Pipeline" | "Insert" | "InsertBatch" | "Upsert" | "UpsertBatch" | "Update" | "DeleteKey" | "Remember" | "Forget" | "Empty" | "Drop" | "Backup" | "ShredTenant" | "RotateTenantKey" | "ListStreams" | "Status" | "Listen" | "Explain" | "PipelineUpdate" | "PipelineDelete";
     [key: string]: unknown;
 }
 export type AggregateStrategy = "count" | "sum" | "avg";

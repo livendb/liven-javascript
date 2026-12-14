@@ -1,7 +1,7 @@
-import { LivenRecord } from "./types";
+import { LivenRecord, MemoryInput } from "./types";
 import { Pipeline, Filter } from "./query";
 import * as Q from "./query";
-export type { LivenRecord, LivenFrame } from "./types";
+export type { LivenRecord, LivenFrame, MemoryInput } from "./types";
 export { Pipeline, Filter, Q };
 /**
  * LIVEN native wire protocol client.
@@ -43,6 +43,10 @@ export declare class LivenClient {
     dropStream(stream: string): Promise<LivenRecord[]>;
     insertMany(stream: string, batch: [string, unknown][]): Promise<LivenRecord[]>;
     upsertMany(stream: string, batch: [string, unknown][]): Promise<LivenRecord[]>;
+    remember(stream: string, memory: MemoryInput): Promise<LivenRecord[]>;
+    recall(stream: string, embedding: number[], k: number): Promise<LivenRecord[]>;
+    forget(stream: string, id: string): Promise<LivenRecord[]>;
+    history(stream: string): Promise<LivenRecord[]>;
     streams(): Promise<LivenRecord[]>;
     status(): Promise<LivenRecord[]>;
     filter(stream: string, filter: Filter): Promise<LivenRecord[]>;
@@ -56,10 +60,15 @@ export declare class LivenClient {
     group(stream: string, field: string, aggregations: string[]): Promise<LivenRecord[]>;
     distinct(stream: string, field: string): Promise<LivenRecord[]>;
     vectorFilter(stream: string, field: string, queryVector: number[], threshold: number): Promise<LivenRecord[]>;
+    vectorSearch(stream: string, field: string, queryVector: number[], topK: number): Promise<LivenRecord[]>;
     enrich(stream: string, sourceStream: string, joinKey: string): Promise<LivenRecord[]>;
     correlate(stream: string, sourceStream: string, joinKey: string, withinMs: number): Promise<LivenRecord[]>;
     chain(stream: string, targetStream: string, joinKey: string): Promise<LivenRecord[]>;
     sequence(stream: string, steps: Filter[], withinMs: number): Promise<LivenRecord[]>;
+    explain(dsl: string): Promise<LivenRecord[]>;
+    backup(name: string): Promise<LivenRecord[]>;
+    shredTenant(tenant: string): Promise<LivenRecord[]>;
+    rotateTenantKey(tenant: string): Promise<LivenRecord[]>;
     run(pipeline: Pipeline): Promise<LivenRecord[]>;
     runListen(pipeline: Pipeline): Promise<LivenRecord[]>;
     runUpdate(pipeline: Pipeline, updateValue: unknown): Promise<LivenRecord[]>;
