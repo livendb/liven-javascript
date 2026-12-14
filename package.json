@@ -1,12 +1,12 @@
 {
   "name": "@livendb/liven-client",
   "version": "0.0.11",
-    "description": "LivenDB TypeScript client",
+  "description": "LivenDB TypeScript client",
   "author": "LivenDB",
   "homepage": "https://github.com/livendb/liven-client",
   "repository": {
     "type": "git",
-    "url": "https://github.com/livendb/liven-client.git"
+    "url": "git+https://github.com/livendb/liven-client.git"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -26,7 +26,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.7.0",
-    "vitest": "^3.2.6"
+    "vitest": "^5.1.2"
   },
   "keywords": [
     "liven",

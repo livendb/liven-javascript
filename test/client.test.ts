@@ -6,7 +6,12 @@ import { LivenRecord, LivenFrame } from "../src/types";
 // ─── Mock Socket ──────────────────────────────────────────────────────
 
 class MockSocket extends EventEmitter {
-  connect = vi.fn((_port: number, _host: string, cb?: () => void) => {
+  connect = vi.fn(function (
+    this: unknown,
+    _port: number,
+    _host: string,
+    cb?: () => void,
+  ) {
     if (cb) setImmediate(cb);
   });
   write = vi.fn();
@@ -17,7 +22,9 @@ class MockSocket extends EventEmitter {
 const mockSocket = new MockSocket();
 
 vi.mock("net", () => ({
-  Socket: vi.fn(() => mockSocket),
+  Socket: function () {
+    return mockSocket;
+  },
 }));
 
 // Must import after mock is set up
